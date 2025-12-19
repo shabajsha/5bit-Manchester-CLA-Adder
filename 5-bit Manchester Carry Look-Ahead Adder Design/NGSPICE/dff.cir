@@ -1,0 +1,63 @@
+* dff_test.cir
+* Positive-edge master-slave D-FF (transmission-gate style) + testbench
+.include TSMC_180nm.txt
+
+.param SUPPLY=1.8
+.param LAMBDA=0.09u
+.global gnd vdd
+vdd vdd gnd {SUPPLY}
+
+* basic inverter cell (small)
+.subckt inv in out vdd gnd N='a'
+.param Wn={N}
+.param Wp={2*N}
+M1 out in gnd gnd CMOSN W={Wn} L={2*LAMBDA}
+M2 out in in vdd vdd CMOSP W={Wp} L={2*LAMBDA}
+.ends inv
+
+* ----------------------
+* Transmission-gate master-slave DFF
+* Master transparent when CLK=0, slave when CLK=1 => positive-edge latch
+* Top-level pins: D CLK Q vdd gnd
+* ----------------------
+.subckt dff_tg D CLK Q vdd gnd N='20*LAMBDA'
+.param width_n={N}
+.param width_p={2*N}
+
+* invert clock
+xci CLK clk_bar vdd gnd inv N={N}
+
+* master input buffer -> then TG to master storage
+M_dn1 master_in D gnd gnd CMOSN W={width_n} L={2*LAMBDA}
+M_dp1 master_in D vdd vdd CMOSP W={width_p} L={2*LAMBDA}
+
+* transmission gate: flow when CLK=0 (n gate controlled by !CLK, p by CLK)
+M_tgmn master_storage master_in clk_bar gnd CMOSN W={width_n} L={2*LAMBDA}
+M_tgmp master_storage master_in clk vdd CMOSP W={width_p} L={2*LAMBDA}
+
+* master feedback inverter pair (storage)
+M_mfb_n master_storage_bar master_storage gnd gnd CMOSN W={width_n} L={2*LAMBDA}
+M_mfb_p master_storage_bar master_storage vdd vdd CMOSP W={width_p} L={2*LAMBDA}
+M_mfb_n2 master_storage master_storage_bar gnd gnd CMOSN W={width_n} L={2*LAMBDA}
+M_mfb_p2 master_storage master_storage_bar vdd vdd CMOSP W={width_p} L={2*LAMBDA}
+
+* drive to slave via inverter (master output)
+xmf master_storage master_out vdd gnd inv N={N}
+
+* slave input buffer + TG (transparent when CLK=1)
+M_sn1 slave_in master_out gnd gnd CMOSN W={width_n} L={2*LAMBDA}
+M_sp1 slave_in master_out vdd vdd CMOSP W={width_p} L={2*LAMBDA}
+
+M_tgsn Q_node slave_in clk gnd CMOSN W={width_n} L={2*LAMBDA}
+M_tgsp Q_node slave_in clk_bar vdd CMOSP W={width_p} L={2*LAMBDA}
+
+* slave feedback (storage)
+M_sfb_n Q_bar Q_node gnd gnd CMOSN W={width_n} L={2*LAMBDA}
+M_sfb_p Q_bar Q_node vdd vdd CMOSP W={width_p} L={2*LAMBDA}
+M_sfb_n2 Q_node Q_bar gnd gnd CMOSN W={width_n} L={2*LAMBDA}
+M_sfb_p2 Q_node Q_bar vdd vdd CMOSP W={width_p} L={2*LAMBDA}
+
+* final output buffer (full restore)
+xqbuf Q_node Q vdd gnd inv N={N}
+
+.ends dff_tg

@@ -1,0 +1,83 @@
+* ==========================================================
+* 4-bit Manchester CLA - TESTING NAND + INV = AND GATE
+* Clean, Working Version
+* ==========================================================
+
+.include TSMC_180nm.txt
+
+.param SUPPLY=1.8
+.param LAMBDA=0.09u
+
+.global gnd vdd
+
+Vddsrc vdd 0 1.8
+
+* ==========================================================
+* NAND2 Gate Subcircuit
+* ==========================================================
+.subckt Nand_gate in_a in_b out vdd gnd N=20
+.param width_Nn = {2*N*LAMBDA}
+.param width_Pp = {2*N*LAMBDA}
+
+Mn1 out   in_a   Nint   gnd  CMOSN W={width_Nn} L={2*LAMBDA}
++ AS={5*width_Nn*LAMBDA} PS={10*LAMBDA+2*width_Nn}
++ AD={5*width_Nn*LAMBDA} PD={10*LAMBDA+2*width_Nn}
+
+Mn2 Nint  in_b   gnd    gnd  CMOSN W={width_Nn} L={2*LAMBDA}
++ AS={5*width_Nn*LAMBDA} PS={10*LAMBDA+2*width_Nn}
++ AD={5*width_Nn*LAMBDA} PD={10*LAMBDA+2*width_Nn}
+
+Mp1 out   in_a   vdd    vdd  CMOSP W={width_Pp} L={2*LAMBDA}
++ AS={5*width_Pp*LAMBDA} PS={10*LAMBDA+2*width_Pp}
++ AD={5*width_Pp*LAMBDA} PD={10*LAMBDA+2*width_Pp}
+
+Mp2 out   in_b   vdd    vdd  CMOSP W={width_Pp} L={2*LAMBDA}
++ AS={5*width_Pp*LAMBDA} PS={10*LAMBDA+2*width_Pp}
++ AD={5*width_Pp*LAMBDA} PD={10*LAMBDA+2*width_Pp}
+
+.ends Nand_gate
+
+
+* ==========================================================
+* Inverter
+* ==========================================================
+.subckt inv in out vdd gnd N=20
+.param width_Nn = {N*LAMBDA}
+.param width_Pp = {2.5*width_Nn}
+
+Mn out in gnd gnd CMOSN W={width_Nn} L={2*LAMBDA}
+Mp out in vdd vdd CMOSP W={width_Pp} L={2*LAMBDA}
+.ends inv
+
+
+
+* ==========================================================
+* INPUTS
+* ==========================================================
+VinA inpA 0 PULSE(0 1.8 0n 0.2n 0.2n 10n 20n)
+VinB inpB 0 PULSE(0 1.8 5n 0.2n 0.2n 10n 20n)
+
+* ==========================================================
+* Instantiate Gates
+* ==========================================================
+x1 inpA inpB nand_out vdd gnd Nand_gate N=40
+x2 nand_out and_out vdd gnd inv N=40   ; AND = NOT(NAND)
+
+* ==========================================================
+* Load
+* ==========================================================
+Cload and_out 0 5f
+
+* ==========================================================
+* ANALYSIS
+* ==========================================================
+.tran 0.01n 100n
+
+.control
+run
+set curplottitle="2024102016-Md_Shabaj"
+
+plot v(inpA) v(inpB)+2  v(and_out)+4
+.endc
+
+.end
